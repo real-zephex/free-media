@@ -11,6 +11,8 @@ import EmbedSourcePlayer, {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { notFound } from "next/navigation";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
+import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ slugs: string[] }>;
@@ -23,14 +25,14 @@ export async function generateMetadata(
   try {
     const p = await params;
     const slugs = p.slugs || [];
-    if (slugs.length < 3) return { title: "Watch Episode | Dramaflix" };
+    if (slugs.length < 3) return { title: "Watch Episode" };
 
     const series_id = slugs[2];
     const season_number = slugs[0];
     const episode_number = slugs[1];
 
     if (!/^\d+$/.test(series_id)) {
-      return { title: "Watch Episode | Dramaflix" };
+      return { title: "Watch Episode" };
     }
 
     const seriesInfo = (await InfoImagesCreditsTV({
@@ -46,21 +48,45 @@ export async function generateMetadata(
 
     if (!seriesInfo) return { title: "Series Not Found" };
 
-    const title = `${seriesInfo.name} - S${season_number} E${episode_number} ${episodeInfo?.name ? `- ${episodeInfo.name}` : ""}`;
+    const title = `${seriesInfo.name} - S${season_number} E${episode_number}${episodeInfo?.name ? ` - ${episodeInfo.name}` : ""}`;
+    const description =
+      episodeInfo?.overview ||
+      seriesInfo.overview ||
+      `Watch ${seriesInfo.name} Season ${season_number} Episode ${episode_number} on Dramaflix.`;
+    const canonicalPath = `/web-series/watch/${season_number}/${episode_number}/${series_id}`;
+    const imageUrl = tmdbImageUrl(
+      episodeInfo?.still_path || seriesInfo.backdrop_path || seriesInfo.poster_path,
+    );
+
     return {
-      title: `${title} | Dramaflix`,
-      description: episodeInfo?.overview || seriesInfo.overview,
+      title,
+      description,
+      alternates: {
+        canonical: canonicalPath,
+      },
       openGraph: {
-        title,
+        type: "video.episode",
+        url: absoluteUrl(canonicalPath),
+        title: `${title} | Dramaflix`,
+        description,
         images: [
           {
-            url: `https://image.tmdb.org/t/p/original${seriesInfo.poster_path}`,
+            url: imageUrl,
+            width: 1280,
+            height: 720,
+            alt: title,
           },
         ],
       },
+      twitter: {
+        card: "summary_large_image",
+        title: `${title} | Dramaflix`,
+        description,
+        images: [imageUrl],
+      },
     };
-  } catch (error) {
-    return { title: "Watch Episode - Dramaflix" };
+  } catch {
+    return { title: "Watch Episode" };
   }
 }
 
@@ -152,8 +178,34 @@ const SeriesPlayer = async ({ params }: Props) => {
   const totalEpsInSeason = seasonEpisodeCounts?.[parseInt(season_number, 10)] ?? 999;
   const hasNextEpisode = currentEpNum < totalEpsInSeason;
 
+  const episodeJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TVEpisode",
+    name: epData?.name || `Episode ${episode_number}`,
+    episodeNumber: currentEpNum,
+    seasonNumber: parseInt(season_number, 10),
+    description: epData?.overview || seriesData?.overview || undefined,
+    image: epData?.still_path
+      ? tmdbImageUrl(epData.still_path)
+      : seriesData?.poster_path
+        ? tmdbImageUrl(seriesData.poster_path)
+        : undefined,
+    url: absoluteUrl(`/web-series/watch/${season_number}/${episode_number}/${series_id}`),
+    ...(seriesData?.name && {
+      partOfSeries: {
+        "@type": "TVSeries",
+        name: seriesData.name,
+        url: absoluteUrl(`/web-series/${series_id}`),
+      },
+    }),
+  };
+
   return (
     <main className="min-h-screen pb-24 bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(episodeJsonLd) }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 lg:px-16 pt-24 pb-8 space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between gap-4">

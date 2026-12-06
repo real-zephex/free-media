@@ -15,23 +15,38 @@ export async function generateMetadata(): Promise<Metadata> {
   try {
     const trending = await TrendingTV({ time_window: "day" });
     const featuredShow = trending?.results?.[0];
-    const title = "TV Shows & Web Series - Dramaflix";
-    const description = "Discover and watch the best TV shows and web series on Dramaflix.";
+    const title = "TV Shows & Web Series";
+    const description =
+      "Discover and watch trending TV shows, top-rated series, and airing episodes on Dramaflix.";
     const imageUrl = featuredShow?.backdrop_path
       ? tmdbImageUrl(featuredShow.backdrop_path)
-      : "/placeholder.svg";
+      : "/logo.png";
 
     return {
       title,
       description,
+      alternates: {
+        canonical: "/web-series",
+      },
       openGraph: {
-        title,
+        title: `${title} | Dramaflix`,
         description,
-        images: [{ url: imageUrl }],
+        url: "https://fm.zephex.in/web-series",
+        type: "website",
+        images: [{ url: imageUrl, alt: title }],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: `${title} | Dramaflix`,
+        description,
+        images: [imageUrl],
       },
     };
-  } catch (error) {
-    return { title: "TV Shows - Dramaflix" };
+  } catch {
+    return {
+      title: "TV Shows & Web Series",
+      alternates: { canonical: "/web-series" },
+    };
   }
 }
 

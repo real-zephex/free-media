@@ -10,6 +10,7 @@ import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { notFound } from "next/navigation";
 import { tmdbImageUrl } from "@/lib/tmdb-image";
+import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { Star, Clock, Calendar, Film } from "lucide-react";
 
 type Props = {
@@ -31,26 +32,43 @@ export async function generateMetadata(
       };
     }
 
+    const year = data.release_date?.split("-")[0];
+    const title = `${data.title}${year ? ` (${year})` : ""}`;
+    const description =
+      data.overview || `Watch ${data.title} in HD on Dramaflix.`;
+    const imageUrl = tmdbImageUrl(data.backdrop_path || data.poster_path);
+
     return {
-      title: `${data.title} - Dramaflix`,
-      description: data.overview || `Watch ${data.title} on Dramaflix`,
+      title,
+      description,
+      alternates: {
+        canonical: `/movies/${id}`,
+      },
       openGraph: {
-        title: data.title,
-        description: data.overview || `Watch ${data.title} on Dramaflix`,
+        type: "video.movie",
+        url: absoluteUrl(`/movies/${id}`),
+        title: `${title} | Dramaflix`,
+        description,
         images: [
           {
-            url: tmdbImageUrl(data.backdrop_path || data.poster_path),
-            width: 800,
-            height: 600,
+            url: imageUrl,
+            width: 1280,
+            height: 720,
             alt: `${data.title} poster`,
           },
         ],
       },
+      twitter: {
+        card: "summary_large_image",
+        title: `${title} | Dramaflix`,
+        description,
+        images: [imageUrl],
+      },
     };
-  } catch (error) {
+  } catch {
     return {
-      title: "Error",
-      description: "Failed to load movie information",
+      title: "Movie",
+      description: "Stream movies on Dramaflix.",
     };
   }
 }
@@ -68,8 +86,31 @@ const MovieInfoPage = async ({ params }: Props) => {
   const backdropUrl = data.backdrop_path || data.poster_path;
   const year = data.release_date?.split("-")[0];
 
+  const movieJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Movie",
+    name: data.title,
+    url: absoluteUrl(`/movies/${id}`),
+    description: data.overview || undefined,
+    image: backdropUrl ? tmdbImageUrl(backdropUrl) : undefined,
+    datePublished: data.release_date || undefined,
+    genre: data.genres?.map((g) => g.name),
+    ...(data.vote_count > 0 && {
+      aggregateRating: {
+        "@type": "AggregateRating",
+        ratingValue: Number(data.vote_average.toFixed(1)),
+        bestRating: 10,
+        ratingCount: data.vote_count,
+      },
+    }),
+  };
+
   return (
     <main className="min-h-screen pb-24 bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(movieJsonLd) }}
+      />
       {/* 1. Immersive Hero Backdrop Header */}
       <section className="relative w-full h-[65vh] md:h-[75vh] overflow-hidden flex items-end">
         {backdropUrl && (

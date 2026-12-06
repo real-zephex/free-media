@@ -11,6 +11,8 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { Star, Calendar, Layers, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
+import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 
 interface Season {
   seasonNumber: number;
@@ -77,8 +79,35 @@ const WebSeriesInfoPage = async ({
     ? new Date(series_info.first_air_date).getFullYear()
     : "";
 
+  const seriesJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TVSeries",
+    name: series_info.name,
+    url: absoluteUrl(`/web-series/${id}`),
+    description: series_info.overview || undefined,
+    image: backdropUrl ? tmdbImageUrl(backdropUrl) : undefined,
+    startDate: series_info.first_air_date || undefined,
+    numberOfSeasons: series_info.number_of_seasons || undefined,
+    numberOfEpisodes: series_info.number_of_episodes || undefined,
+    genre: series_info.genres?.map((g) => g.name).filter(Boolean),
+    ...(series_info.vote_count &&
+      series_info.vote_count > 0 &&
+      series_info.vote_average && {
+        aggregateRating: {
+          "@type": "AggregateRating",
+          ratingValue: Number(series_info.vote_average.toFixed(1)),
+          bestRating: 10,
+          ratingCount: series_info.vote_count,
+        },
+      }),
+  };
+
   return (
     <main className="min-h-screen pb-24 bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(seriesJsonLd) }}
+      />
       {/* 1. Immersive Hero Backdrop Header */}
       <section className="relative w-full h-[65vh] md:h-[75vh] overflow-hidden flex items-end">
         {backdropUrl && (
@@ -228,23 +257,42 @@ export async function generateMetadata(
     const releaseYear = seriesInfo.first_air_date
       ? new Date(seriesInfo.first_air_date).getFullYear()
       : "";
-    const title = `${seriesInfo.name}${releaseYear ? ` (${releaseYear})` : ""} - Dramaflix`;
+    const title = `${seriesInfo.name}${releaseYear ? ` (${releaseYear})` : ""}`;
+    const description =
+      seriesInfo.overview || `Watch ${seriesInfo.name} on Dramaflix.`;
+    const imageUrl = tmdbImageUrl(
+      seriesInfo.backdrop_path || seriesInfo.poster_path,
+    );
 
     return {
       title,
-      description:
-        seriesInfo.overview || `Watch ${seriesInfo.name} on Dramaflix`,
+      description,
+      alternates: {
+        canonical: `/web-series/${id}`,
+      },
       openGraph: {
-        title,
+        type: "video.tv_show",
+        url: absoluteUrl(`/web-series/${id}`),
+        title: `${title} | Dramaflix`,
+        description,
         images: [
           {
-            url: `https://image.tmdb.org/t/p/original${seriesInfo.backdrop_path || seriesInfo.poster_path}`,
+            url: imageUrl,
+            width: 1280,
+            height: 720,
+            alt: `${seriesInfo.name} poster`,
           },
         ],
       },
+      twitter: {
+        card: "summary_large_image",
+        title: `${title} | Dramaflix`,
+        description,
+        images: [imageUrl],
+      },
     };
-  } catch (error) {
-    return { title: "TV Series - Dramaflix" };
+  } catch {
+    return { title: "TV Series" };
   }
 }
 

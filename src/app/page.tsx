@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { HeroSection } from "@/components/ui/hero-section";
 import { BentoFeatures } from "@/components/ui/bento-features";
@@ -10,7 +11,27 @@ import { TrendingTV } from "@/utils/tv-requests/request";
 import { MoviesDiscover } from "@/utils/movie-requests/request";
 import { MovieCard } from "@/components/movies-ui/movie-card";
 import { SeriesCard } from "@/components/web-ui/series-card";
-import { ChevronRight, Film, Tv, Flame } from "lucide-react";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+  jsonLdScript,
+} from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    type: "website",
+  },
+};
 
 export default async function Home() {
   let trendingMovies: any[] = [];
@@ -51,8 +72,20 @@ export default async function Home() {
   const heroItems = trendingMovies.slice(0, 5);
   const featuredItem = heroItems[0] || trendingSeries[0];
 
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: SITE_URL,
+    description: SITE_DESCRIPTION,
+  };
+
   return (
     <main className="relative flex flex-col min-h-screen bg-background text-foreground overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd) }}
+      />
       {/* 1. Cinematic Spotlight Billboard Hero (Top 5 Rotating Carousel) */}
       <HeroSection featured={featuredItem} featuredItems={heroItems} />
 

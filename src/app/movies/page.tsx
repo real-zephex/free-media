@@ -12,9 +12,25 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = {
-  title: "Movies - Dramaflix",
+  title: "Movies",
   description:
-    "Explore blockbusters, new releases, and timeless cinema on Dramaflix.",
+    "Explore trending blockbusters, top-rated cinema, and new movie releases on Dramaflix.",
+  alternates: {
+    canonical: "/movies",
+  },
+  openGraph: {
+    title: "Movies | Dramaflix",
+    description:
+      "Explore trending blockbusters, top-rated cinema, and new movie releases on Dramaflix.",
+    url: "https://fm.zephex.in/movies",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Movies | Dramaflix",
+    description:
+      "Explore trending blockbusters, top-rated cinema, and new movie releases on Dramaflix.",
+  },
 };
 
 const MovieHomepage = async () => {
