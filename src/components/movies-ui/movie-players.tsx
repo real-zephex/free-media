@@ -29,6 +29,9 @@ const MoviePlayer = ({
     { title: "2Embed", link: `https://www.2embed.stream/embed/movie/${id}` },
     { title: "VixSrc", link: `https://vixsrc.to/movie/${id}` },
     { title: "CineSrc", link: `https://cinesrc.st/embed/movie/${id}` },
+    { title: "VidZee", link: `https://player.vidzee.wtf/embed/movie/${id}` },
+    { title: "VidNest", link: `https://vidnest.fun/movie/${id}` },
+    { title: "VidLink", link: `https://vidlink.pro/movie/${id}` },
   ];
 
   useEffect(() => {

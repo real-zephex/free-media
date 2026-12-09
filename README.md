@@ -31,6 +31,9 @@ These are hard-coded iframe sources used in the current UI (selectable via a dro
 - `https://www.2embed.stream/embed/movie/{id}`
 - `https://vixsrc.to/movie/{id}`
 - `https://cinesrc.st/embed/movie/{id}`
+- `https://player.vidzee.wtf/embed/movie/{id}`
+- `https://vidnest.fun/movie/{id}`
+- `https://vidlink.pro/movie/{id}`
 - Download link: `https://vidvault.ru/movie/{id}`
 
 **Series** (`src/app/web-series/watch/[...slugs]/page.tsx`):
@@ -42,6 +45,9 @@ These are hard-coded iframe sources used in the current UI (selectable via a dro
 - `https://www.2embed.stream/embed/tv/{seriesId}/{season}/{episode}`
 - `https://player.embed-api.stream/?id={seriesId}&s={season}&e={episode}`
 - `https://vixsrc.to/tv/{seriesId}/{season}/{episode}`
+- `https://player.vidzee.wtf/embed/tv/{seriesId}/{season}/{episode}`
+- `https://vidnest.fun/tv/{seriesId}/{season}/{episode}`
+- `https://vidlink.pro/tv/{seriesId}/{season}/{episode}`
 - Download link: `https://vidvault.to/tv/{seriesId}/{season}/{episode}`
 
 Both players share `src/components/embed-source-player.tsx`.

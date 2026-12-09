@@ -172,6 +172,18 @@ const SeriesPlayer = async ({ params }: Props) => {
       title: "VixSrc",
       link: `https://vixsrc.to/tv/${series_id}/${season_number}/${episode_number}`,
     },
+    {
+      title: "VidZee",
+      link: `https://player.vidzee.wtf/embed/tv/${series_id}/${season_number}/${episode_number}`,
+    },
+    {
+      title: "VidNest",
+      link: `https://vidnest.fun/tv/${series_id}/${season_number}/${episode_number}`,
+    },
+    {
+      title: "VidLink",
+      link: `https://vidlink.pro/tv/${series_id}/${season_number}/${episode_number}`,
+    },
   ];
 
   const currentEpNum = parseInt(episode_number, 10);
