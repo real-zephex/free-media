@@ -31,7 +31,7 @@ const SeriesHeroStatus: React.FC<SeriesHeroStatusProps> = ({ seriesId }) => {
   const [status, setStatus] = useState<string>("Not found");
 
   useEffect(() => {
-    setStatus(watchStatusRetriever(seriesId));
+    setStatus(watchStatusRetriever(seriesId, "TV"));
   }, [seriesId]);
 
   const baseBadge = (

@@ -3,8 +3,10 @@ import {
   MovieInfo,
   MovieCredits,
   MovieRecommendations,
+  MovieVideos,
 } from "@/utils/movie-requests/request";
 import MoreMovieInfo from "@/components/movies-ui/movie-info-tabs";
+import { TrailerButton } from "@/components/ui/trailer-modal";
 import { Metadata, ResolvingMetadata } from "next";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
@@ -76,10 +78,14 @@ export async function generateMetadata(
 const MovieInfoPage = async ({ params }: Props) => {
   const { id } = await params;
 
-  const data = await MovieInfo(id);
-  const recommendations = await MovieRecommendations(id);
-  const movieCast = await MovieCredits({ id, type: "credits" });
-  const imagesData = await MovieCredits({ id, type: "images" });
+  const [data, recommendations, movieCast, imagesData, videosData] =
+    await Promise.all([
+      MovieInfo(id),
+      MovieRecommendations(id),
+      MovieCredits({ id, type: "credits" }),
+      MovieCredits({ id, type: "images" }),
+      MovieVideos(id),
+    ]);
 
   if (!data) notFound();
 
@@ -106,7 +112,7 @@ const MovieInfoPage = async ({ params }: Props) => {
   };
 
   return (
-    <main className="min-h-screen pb-24 bg-background text-foreground">
+    <div className="min-h-screen pb-24 bg-background text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(movieJsonLd) }}
@@ -115,7 +121,7 @@ const MovieInfoPage = async ({ params }: Props) => {
       <section className="relative w-full h-[65vh] md:h-[75vh] overflow-hidden flex items-end">
         {backdropUrl && (
           <Image
-            src={`https://image.tmdb.org/t/p/original${backdropUrl}`}
+            src={tmdbImageUrl(backdropUrl, "original")}
             alt={data.title}
             fill
             priority
@@ -133,11 +139,7 @@ const MovieInfoPage = async ({ params }: Props) => {
             {/* Poster Thumbnail */}
             <div className="relative w-36 sm:w-44 md:w-52 aspect-[2/3] shrink-0 rounded-lg overflow-hidden shadow-2xl border border-white/20 bg-[#12151F]">
               <Image
-                src={
-                  data.poster_path
-                    ? `https://image.tmdb.org/t/p/w500${data.poster_path}`
-                    : "/placeholder.svg"
-                }
+                src={tmdbImageUrl(data.poster_path, "w500")}
                 fill
                 priority
                 alt={`${data.title} poster`}
@@ -205,6 +207,13 @@ const MovieInfoPage = async ({ params }: Props) => {
                   ))}
                 </div>
               )}
+
+              <div className="pt-2 flex justify-center md:justify-start">
+                <TrailerButton
+                  title={data.title}
+                  videos={videosData?.results ?? []}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -227,7 +236,7 @@ const MovieInfoPage = async ({ params }: Props) => {
           />
         </section>
       </div>
-    </main>
+    </div>
   );
 };
 

@@ -213,7 +213,7 @@ const SeriesPlayer = async ({ params }: Props) => {
   };
 
   return (
-    <main className="min-h-screen pb-24 bg-background text-foreground">
+    <div className="min-h-screen pb-24 bg-background text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(episodeJsonLd) }}
@@ -307,11 +307,7 @@ const SeriesPlayer = async ({ params }: Props) => {
               {/* Thumbnail */}
               <div className="relative md:w-72 aspect-video shrink-0 rounded-lg overflow-hidden border border-white/10 bg-black">
                 <Image
-                  src={
-                    epData.still_path
-                      ? `https://image.tmdb.org/t/p/original${epData.still_path}`
-                      : "/placeholder.svg"
-                  }
+                  src={tmdbImageUrl(epData.still_path, "original")}
                   fill
                   alt="Episode Poster"
                   className="object-cover"
@@ -355,7 +351,7 @@ const SeriesPlayer = async ({ params }: Props) => {
           </section>
         )}
       </div>
-    </main>
+    </div>
   );
 };
 

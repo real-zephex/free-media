@@ -154,11 +154,7 @@ const MoreMovieInfo = async ({
                 <Link href={`/movies/${item.id}`} key={item.id} className="group block">
                   <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#12151F] border border-white/10 group-hover:border-white/25 transition-all duration-300 group-hover:scale-105">
                     <Image
-                      src={
-                        item.poster_path
-                          ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
-                          : "/placeholder.svg"
-                      }
+                      src={tmdbImageUrl(item.poster_path, "w342")}
                       fill
                       alt={item.title}
                       className="object-cover"

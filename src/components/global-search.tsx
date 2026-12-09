@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useCallback, ReactNode } from "react";
+import { useState, useCallback, useEffect, useRef, ReactNode } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { Search as SearchIcon, Loader2, Sparkles } from "lucide-react";
+import { Search as SearchIcon, Loader2, Sparkles, Clock, X } from "lucide-react";
 
-import { MoviesSearchRequest } from "@/utils/movie-requests/request";
+import { MoviesSearchRequest, SearchPerson } from "@/utils/movie-requests/request";
 import { SearchTV } from "@/utils/tv-requests/request";
 import CombinedSearch from "./combined-search";
 import { clientFetch } from "@/utils/client-cache";
@@ -18,45 +18,146 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
+const RECENT_SEARCHES_KEY = "recentSearches";
+const MAX_RECENT = 6;
+
+function readRecentSearches(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentSearches(items: string[]) {
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 const Search = () => {
   const [title, setTitle] = useState<string>("");
-  const [format, setFormat] = useState<ReactNode>(<></>);
+  const [format, setFormat] = useState<ReactNode>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const requestIdRef = useRef(0);
 
-  const handleSearch = useCallback(
-    async (event?: React.KeyboardEvent) => {
-      if (event && event.key !== "Enter") return;
+  useEffect(() => {
+    if (isOpen) {
+      setRecentSearches(readRecentSearches());
+    }
+  }, [isOpen]);
 
-      if (!title.trim()) return;
+  const saveRecentSearch = useCallback((query: string) => {
+    const normalized = query.trim();
+    if (normalized.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [
+        normalized,
+        ...prev.filter((q) => q.toLowerCase() !== normalized.toLowerCase()),
+      ].slice(0, MAX_RECENT);
+      writeRecentSearches(next);
+      return next;
+    });
+  }, []);
 
+  const executeSearch = useCallback(
+    async (query: string, persistRecent: boolean = false) => {
+      const trimmed = query.trim();
+      if (!trimmed) {
+        setFormat(null);
+        setIsLoading(false);
+        return;
+      }
+
+      const currentReqId = ++requestIdRef.current;
       setIsLoading(true);
-      setFormat(
-        <div className="flex h-[240px] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>,
-      );
+      if (persistRecent) {
+        saveRecentSearch(trimmed);
+      }
 
       try {
-        const [moviesData, tvData] = await Promise.all([
-          clientFetch(`search:movies:${title}`, () =>
-            MoviesSearchRequest(title),
+        const keyBase = trimmed.toLowerCase();
+        const [moviesData, tvData, personData] = await Promise.all([
+          clientFetch(`search:movies:${keyBase}`, () =>
+            MoviesSearchRequest(trimmed),
           ),
-          clientFetch(`search:tv:${title}`, () =>
-            SearchTV({ title }),
+          clientFetch(`search:tv:${keyBase}`, () =>
+            SearchTV({ title: trimmed }),
+          ),
+          clientFetch(`search:person:${keyBase}`, () =>
+            SearchPerson(trimmed),
           ),
         ]);
 
-        setFormat(<CombinedSearch moviesData={moviesData} tvData={tvData} />);
+        if (currentReqId !== requestIdRef.current) return;
+
+        setFormat(
+          <CombinedSearch
+            moviesData={moviesData}
+            tvData={tvData}
+            personData={personData}
+          />,
+        );
       } catch (error) {
+        if (currentReqId !== requestIdRef.current) return;
         console.error("Search failed:", error);
-        setFormat(<div className="p-4 text-center text-red-400 text-xs">Search failed. Please try again.</div>);
+        setFormat(
+          <div className="p-4 text-center text-red-400 text-xs">
+            Search failed. Please try again.
+          </div>,
+        );
       } finally {
-        setIsLoading(false);
+        if (currentReqId === requestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     },
-    [title],
+    [saveRecentSearch],
   );
+
+  // Debounced live search as user types
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = title.trim();
+
+    if (!trimmed) {
+      requestIdRef.current++;
+      setFormat(null);
+      setIsLoading(false);
+      return;
+    }
+
+    if (trimmed.length < 2) return;
+
+    const timer = setTimeout(() => {
+      executeSearch(trimmed, false);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [title, isOpen, executeSearch]);
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Enter" && title.trim()) {
+      executeSearch(title, true);
+    }
+  };
+
+  const handleRemoveRecent = (e: React.MouseEvent, q: string) => {
+    e.stopPropagation();
+    const next = recentSearches.filter((item) => item !== q);
+    setRecentSearches(next);
+    writeRecentSearches(next);
+  };
+
+  const handleClearRecent = () => {
+    setRecentSearches([]);
+    writeRecentSearches([]);
+  };
 
   useHotkeys(["ctrl+k", "meta+k"], (event) => {
     event.preventDefault();
@@ -86,33 +187,96 @@ const Search = () => {
               placeholder="Search movies, TV shows, actors..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={handleSearch}
+              onKeyDown={handleKeyDown}
               autoFocus
             />
+            {title && (
+              <button
+                type="button"
+                onClick={() => setTitle("")}
+                aria-label="Clear search"
+                className="text-[#94A3B8] hover:text-white p-1 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
             <Button
               size="sm"
               className="h-8 rounded-md font-bold text-xs px-4 bg-primary hover:bg-primary/90 text-white cursor-pointer"
-              onClick={() => handleSearch()}
-              disabled={isLoading}
+              onClick={() => executeSearch(title, true)}
+              disabled={isLoading || !title.trim()}
             >
               {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Search"}
             </Button>
           </div>
 
-          <ScrollArea className="h-[50vh] pr-2">
-            <div
-              onClick={() => {
-                setIsOpen(false);
-                setTitle("");
-              }}
-              className="pb-2"
-            >
-              {format}
-            </div>
-            {!title && !format && (
-              <div className="flex flex-col items-center justify-center py-16 text-[#94A3B8]/60 space-y-2">
-                <Sparkles className="h-8 w-8 opacity-40 text-primary" />
-                <p className="text-xs font-medium">Type a title and press Enter or Search</p>
+          <ScrollArea className="h-[52vh] pr-2">
+            {isLoading && !format ? (
+              <div className="flex h-[240px] items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : format ? (
+              <div
+                onClick={(e) => {
+                  const anchor = (e.target as HTMLElement).closest("a");
+                  if (anchor) {
+                    if (title.trim()) saveRecentSearch(title.trim());
+                    setIsOpen(false);
+                    setTitle("");
+                  }
+                }}
+                className="pb-2"
+              >
+                {format}
+              </div>
+            ) : (
+              <div className="space-y-6 py-4">
+                {recentSearches.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-primary" />
+                        Recent Searches
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearRecent}
+                        className="text-[11px] font-semibold text-[#94A3B8] hover:text-white cursor-pointer"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {recentSearches.map((q) => (
+                        <div
+                          key={q}
+                          onClick={() => {
+                            setTitle(q);
+                            executeSearch(q, true);
+                          }}
+                          className="group inline-flex items-center gap-1.5 bg-[#12151F] hover:bg-white/10 border border-white/10 rounded-full px-3 py-1.5 text-xs font-medium text-slate-200 cursor-pointer transition-colors"
+                        >
+                          <span>{q}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveRecent(e, q)}
+                            aria-label={`Remove ${q}`}
+                            className="text-[#94A3B8] hover:text-white"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col items-center justify-center py-10 text-[#94A3B8]/60 space-y-2">
+                  <Sparkles className="h-8 w-8 opacity-40 text-primary" />
+                  <p className="text-xs font-medium">
+                    Start typing a movie, series, or actor name (min. 2 characters)
+                  </p>
+                </div>
               </div>
             )}
           </ScrollArea>

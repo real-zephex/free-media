@@ -7,9 +7,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 interface FeaturedItem {
   id: number | string;
+  mediaType?: "movie" | "tv";
   title?: string;
   name?: string;
   overview?: string;
@@ -59,6 +61,8 @@ export const HeroSection = ({ featured, featuredItems }: HeroSectionProps) => {
 
   if (!current) return null;
 
+  const isSeries =
+    current.mediaType === "tv" || (!current.title && Boolean(current.name));
   const title = current.title || current.name || "Unlimited Entertainment";
   const year =
     current.release_date?.split("-")[0] ||
@@ -66,12 +70,14 @@ export const HeroSection = ({ featured, featuredItems }: HeroSectionProps) => {
     "2024";
   const rating = current.vote_average ? current.vote_average.toFixed(1) : "8.7";
   const backdropUrl = current.backdrop_path
-    ? `https://image.tmdb.org/t/p/original${current.backdrop_path}`
+    ? tmdbImageUrl(current.backdrop_path, "original")
     : current.poster_path
-    ? `https://image.tmdb.org/t/p/original${current.poster_path}`
+    ? tmdbImageUrl(current.poster_path, "original")
     : "/movie.jpg";
 
-  const targetLink = `/movies/${current.id}`;
+  const targetLink = isSeries
+    ? `/web-series/${current.id}`
+    : `/movies/${current.id}`;
 
   return (
     <section
@@ -117,8 +123,14 @@ export const HeroSection = ({ featured, featuredItems }: HeroSectionProps) => {
           >
             {/* Top Badge */}
             <div className="inline-flex items-center gap-2 bg-primary/20 backdrop-blur-md border border-primary/40 px-3 py-1 rounded-md text-white text-xs font-black tracking-wider uppercase">
-              <TrendingUp className="h-3.5 w-3.5 text-primary" />
-              <span>TOP #{activeIndex + 1} SPOTLIGHT</span>
+              {isSeries ? (
+                <Tv className="h-3.5 w-3.5 text-[#00A8E1]" />
+              ) : (
+                <TrendingUp className="h-3.5 w-3.5 text-primary" />
+              )}
+              <span>
+                TOP #{activeIndex + 1} SPOTLIGHT • {isSeries ? "SERIES" : "MOVIE"}
+              </span>
             </div>
 
             {/* Title */}

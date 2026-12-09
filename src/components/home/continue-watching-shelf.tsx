@@ -12,6 +12,7 @@ import {
   WatchHistoryItem,
 } from "@/utils/localStorage";
 import { MediaShelf } from "@/components/ui/media-shelf";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 export const HomeContinueWatching: React.FC = () => {
   const router = useRouter();
@@ -69,12 +70,12 @@ export const HomeContinueWatching: React.FC = () => {
         const posterSrc = item.poster?.startsWith("http")
           ? item.poster
           : item.poster
-          ? `https://image.tmdb.org/t/p/w342${item.poster}`
+          ? tmdbImageUrl(item.poster, "w342")
           : null;
 
         return (
           <div
-            key={item.id}
+            key={`${item.type}-${item.id}`}
             onClick={() => handleResume(item)}
             className="group relative w-[170px] sm:w-[190px] md:w-[210px] shrink-0 rounded-lg overflow-hidden bg-[#12151F] border border-white/[0.08] hover:border-white/25 transition-all duration-300 hover:scale-[1.03] shadow-lg cursor-pointer"
           >

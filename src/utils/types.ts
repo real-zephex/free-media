@@ -1,6 +1,8 @@
 export interface MoviesHomepageResults {
   page: number;
   results: movieresults[];
+  total_pages?: number;
+  total_results?: number;
 }
 
 interface movieresults {
@@ -56,9 +58,65 @@ interface Collection {
   backdrop_path: string | null;
 }
 
-interface Genre {
+export interface Genre {
   id: number;
   name: string;
+}
+
+export interface TMDBGenreListResponse {
+  genres: Genre[];
+}
+
+export interface TMDBVideo {
+  id: string;
+  key: string;
+  name: string;
+  site: string;
+  size: number;
+  type: string;
+  official: boolean;
+  published_at?: string;
+}
+
+export interface TMDBVideosResponse {
+  id: number;
+  results: TMDBVideo[];
+}
+
+export interface PersonKnownForItem {
+  id: number;
+  media_type?: "movie" | "tv";
+  title?: string;
+  name?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average?: number;
+}
+
+export interface PersonSearchResult {
+  id: number;
+  name: string;
+  profile_path: string | null;
+  known_for_department?: string;
+  popularity?: number;
+  known_for?: PersonKnownForItem[];
+}
+
+export interface PersonSearchResponse {
+  page: number;
+  results: PersonSearchResult[];
+  total_pages: number;
+  total_results: number;
+}
+
+export interface DiscoverFilters {
+  genreId?: number;
+  year?: number;
+  language?: string;
+  sortBy?: string;
+  page?: number;
 }
 
 interface ProductionCompany {

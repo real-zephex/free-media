@@ -1,7 +1,18 @@
-import { InfoImagesCreditsTV } from "@/utils/tv-requests/request";
-import { TVInfo, TVCredits, TVImages } from "@/utils/types";
+import {
+  InfoImagesCreditsTV,
+  TVRecommendations,
+  TVVideos,
+} from "@/utils/tv-requests/request";
+import {
+  TVInfo,
+  TVCredits,
+  TVImages,
+  TrendingPopularTopAiringTV,
+  TMDBVideosResponse,
+} from "@/utils/types";
 import { Metadata, ResolvingMetadata } from "next";
 import SeriesInfoTabs from "@/components/web-ui/series-info-tabs";
+import { TrailerButton } from "@/components/ui/trailer-modal";
 import SeriesTrackingPanel from "@/components/web-ui/series-tracking-panel";
 import SeriesHeroStatus from "@/components/web-ui/series-hero-status";
 import SeasonAccordion from "@/components/web-ui/season-accordion";
@@ -39,17 +50,17 @@ const WebSeriesInfoPage = async ({
 
   let credits_data: TVCredits = EMPTY_CREDITS;
   let images: TVImages = EMPTY_IMAGES;
+  let recommendations: TrendingPopularTopAiringTV | undefined;
+  let videosData: TMDBVideosResponse | undefined;
   try {
-    credits_data = await InfoImagesCreditsTV({
-      type: "credits",
-      id: seriesIdNum,
-    });
-    images = await InfoImagesCreditsTV({
-      type: "images",
-      id: seriesIdNum,
-    });
+    [credits_data, images, recommendations, videosData] = await Promise.all([
+      InfoImagesCreditsTV({ type: "credits", id: seriesIdNum }) as Promise<TVCredits>,
+      InfoImagesCreditsTV({ type: "images", id: seriesIdNum }) as Promise<TVImages>,
+      TVRecommendations(seriesIdNum),
+      TVVideos(seriesIdNum),
+    ]);
   } catch (error) {
-    console.error("Error fetching series credits/images:", error);
+    console.error("Error fetching series supplementary data:", error);
   }
 
   let tempSeasonInfo: Season[] = [];
@@ -103,7 +114,7 @@ const WebSeriesInfoPage = async ({
   };
 
   return (
-    <main className="min-h-screen pb-24 bg-background text-foreground">
+    <div className="min-h-screen pb-24 bg-background text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(seriesJsonLd) }}
@@ -112,7 +123,7 @@ const WebSeriesInfoPage = async ({
       <section className="relative w-full h-[65vh] md:h-[75vh] overflow-hidden flex items-end">
         {backdropUrl && (
           <Image
-            src={`https://image.tmdb.org/t/p/original${backdropUrl}`}
+            src={tmdbImageUrl(backdropUrl, "original")}
             alt={series_info.name || "Series"}
             fill
             priority
@@ -130,11 +141,7 @@ const WebSeriesInfoPage = async ({
             {/* Poster Thumbnail */}
             <div className="relative w-36 sm:w-44 md:w-52 aspect-[2/3] shrink-0 rounded-lg overflow-hidden shadow-2xl border border-white/20 bg-[#12151F]">
               <Image
-                src={
-                  series_info.poster_path
-                    ? `https://image.tmdb.org/t/p/w500${series_info.poster_path}`
-                    : "/placeholder.svg"
-                }
+                src={tmdbImageUrl(series_info.poster_path, "w500")}
                 fill
                 priority
                 alt={`${series_info.name} poster`}
@@ -192,6 +199,13 @@ const WebSeriesInfoPage = async ({
                   ))}
                 </div>
               )}
+
+              <div className="pt-2 flex justify-center md:justify-start">
+                <TrailerButton
+                  title={series_info.name || "Series"}
+                  videos={videosData?.results ?? []}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -229,10 +243,11 @@ const WebSeriesInfoPage = async ({
             data={series_info}
             credits={credits_data}
             artwork={images}
+            recommendations={recommendations}
           />
         </section>
       </div>
-    </main>
+    </div>
   );
 };
 

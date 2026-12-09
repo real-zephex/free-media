@@ -35,7 +35,7 @@ const MoviePlayer = ({
   ];
 
   useEffect(() => {
-    const status = watchStatusRetriever(String(movieData.id));
+    const status = watchStatusRetriever(movieData.id, "MOVIE");
     setWatchStatus(status);
   }, [movieData.id]);
 

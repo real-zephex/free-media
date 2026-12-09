@@ -85,8 +85,9 @@ function storeIntoLocal({
 }) {
   try {
     const parsed = getAllHistory();
+    const targetId = Number(movieData.id);
     const existingIndex = parsed.findIndex(
-      (item) => item.id === movieData.id,
+      (item) => item.id === targetId && item.type === type,
     );
     const counts = normalizeCounts(seasonEpisodeCounts);
 
@@ -143,16 +144,28 @@ function storeIntoLocal({
   }
 }
 
-function watchStatusRetriever(id: number | string): string {
+function watchStatusRetriever(
+  id: number | string,
+  type?: "MOVIE" | "TV",
+): string {
   const parsed = getAllHistory();
   if (parsed.length === 0) return "Not found";
-  const item = parsed.find((i) => i.id === Number(id));
+  const targetId = Number(id);
+  const item = parsed.find(
+    (i) => i.id === targetId && (type ? i.type === type : true),
+  );
   return item?.watch_status ?? "Not found";
 }
 
-function getWatchHistoryItem(id: number | string): WatchHistoryItem | null {
+function getWatchHistoryItem(
+  id: number | string,
+  type?: "MOVIE" | "TV",
+): WatchHistoryItem | null {
   const parsed = getAllHistory();
-  const item = parsed.find((i) => i.id === Number(id));
+  const targetId = Number(id);
+  const item = parsed.find(
+    (i) => i.id === targetId && (type ? i.type === type : true),
+  );
   return item ? migrateItem(item) : null;
 }
 
@@ -164,7 +177,10 @@ function markEpisodeWatched(
   seasonEpisodeCounts?: Record<number, number> | Record<string, number>,
 ) {
   const parsed = getAllHistory();
-  const idx = parsed.findIndex((i) => i.id === Number(seriesId));
+  const targetId = Number(seriesId);
+  const idx = parsed.findIndex(
+    (i) => i.id === targetId && i.type === "TV",
+  );
   if (idx === -1) return;
 
   const item = migrateItem(parsed[idx]);
@@ -189,7 +205,7 @@ function isEpisodeWatched(
   season: number,
   episode: number,
 ): boolean {
-  const item = getWatchHistoryItem(seriesId);
+  const item = getWatchHistoryItem(seriesId, "TV");
   if (!item?.episodes) return false;
   const sKey = String(season);
   const eKey = String(episode);
@@ -200,7 +216,7 @@ function getSeriesProgress(
   seriesId: number | string,
   seasonEpisodeCounts?: Record<number, number> | Record<string, number>,
 ): { watched: number; total: number; percent: number } {
-  const item = getWatchHistoryItem(seriesId);
+  const item = getWatchHistoryItem(seriesId, "TV");
   if (!item?.episodes) return { watched: 0, total: 0, percent: 0 };
 
   const counts =
@@ -238,7 +254,7 @@ function getSeasonProgress(
   season: number,
   totalEpisodes: number,
 ): { watched: number; total: number; percent: number } {
-  const item = getWatchHistoryItem(seriesId);
+  const item = getWatchHistoryItem(seriesId, "TV");
   if (!item?.episodes) return { watched: 0, total: totalEpisodes, percent: 0 };
 
   const sKey = String(season);
@@ -266,9 +282,12 @@ function getPlaybackProgress(
   }
 }
 
-function removeFromHistory(id: number | string) {
+function removeFromHistory(id: number | string, type?: "MOVIE" | "TV") {
   const parsed = getAllHistory();
-  const filtered = parsed.filter((i) => i.id !== Number(id));
+  const targetId = Number(id);
+  const filtered = parsed.filter((i) =>
+    type ? !(i.id === targetId && i.type === type) : i.id !== targetId,
+  );
   saveAllHistory(filtered);
 }
 

@@ -18,6 +18,7 @@ import {
   SITE_URL,
   jsonLdScript,
 } from "@/lib/seo";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 export const metadata: Metadata = {
   title: SITE_TITLE,
@@ -48,7 +49,7 @@ export default async function Home() {
       trendingMoviesImages = movies.results
         .filter((m) => m.poster_path)
         .slice(0, 10)
-        .map((m) => `https://image.tmdb.org/t/p/w500${m.poster_path}`);
+        .map((m) => tmdbImageUrl(m.poster_path, "w500"));
     }
 
     if (series?.results) {
@@ -56,7 +57,7 @@ export default async function Home() {
       trendingSeriesImages = series.results
         .filter((s) => s.poster_path)
         .slice(0, 10)
-        .map((s) => `https://image.tmdb.org/t/p/w500${s.poster_path}`);
+        .map((s) => tmdbImageUrl(s.poster_path, "w500"));
     }
   } catch (error) {
     console.error("Failed to fetch home page data", error);
@@ -69,8 +70,15 @@ export default async function Home() {
     if (trendingSeriesImages[i]) allPosters.push(trendingSeriesImages[i]);
   }
 
-  const heroItems = trendingMovies.slice(0, 5);
-  const featuredItem = heroItems[0] || trendingSeries[0];
+  // Mix top trending movies and TV series in the home spotlight carousel
+  const heroItems = [
+    trendingMovies[0] && { ...trendingMovies[0], mediaType: "movie" as const },
+    trendingSeries[0] && { ...trendingSeries[0], mediaType: "tv" as const },
+    trendingMovies[1] && { ...trendingMovies[1], mediaType: "movie" as const },
+    trendingSeries[1] && { ...trendingSeries[1], mediaType: "tv" as const },
+    trendingMovies[2] && { ...trendingMovies[2], mediaType: "movie" as const },
+  ].filter(Boolean);
+  const featuredItem = heroItems[0];
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -81,7 +89,7 @@ export default async function Home() {
   };
 
   return (
-    <main className="relative flex flex-col min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className="relative flex flex-col min-h-screen bg-background text-foreground overflow-x-hidden">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd) }}
@@ -174,6 +182,6 @@ export default async function Home() {
           </div>
         </div>
       </footer>
-    </main>
+    </div>
   );
 }

@@ -1,12 +1,15 @@
 export const dynamic = "force-dynamic";
 
-import { TopPopularAiringTV, TrendingTV } from "@/utils/tv-requests/request";
+import {
+  TopPopularAiringTV,
+  TrendingTV,
+  TVGenres,
+} from "@/utils/tv-requests/request";
 import { Metadata } from "next";
-import WebHomepageCards from "@/components/web-ui/homepage-cards";
+import SeriesCatalog from "@/components/web-ui/series-catalog";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Play, Info, Star, Tv } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { tmdbImageUrl } from "@/lib/tmdb-image";
@@ -51,27 +54,23 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const WebSeriesHomepage = async () => {
-  const popular = await TopPopularAiringTV({ type: "popular" });
-  const top = await TopPopularAiringTV({ type: "top_rated" });
-  const airing = await TopPopularAiringTV({ type: "airing_today" });
-  const trending = await TrendingTV({ time_window: "day" });
+  const [popular, top, airing, trending, genresData] = await Promise.all([
+    TopPopularAiringTV({ type: "popular" }),
+    TopPopularAiringTV({ type: "top_rated" }),
+    TopPopularAiringTV({ type: "airing_today" }),
+    TrendingTV({ time_window: "day" }),
+    TVGenres(),
+  ]);
 
   const heroShow = trending?.results?.[0];
 
-  const categories = [
-    { title: "Trending", value: "trending", data: trending },
-    { title: "Popular", value: "popular", data: popular },
-    { title: "Top Rated", value: "top_rated", data: top },
-    { title: "Airing Now", value: "airing", data: airing },
-  ];
-
   return (
-    <main className="min-h-screen pb-24 overflow-x-hidden bg-background text-foreground">
+    <div className="min-h-screen pb-24 overflow-x-hidden bg-background text-foreground">
       {/* 1. Cinematic Billboard Spotlight */}
       {heroShow && (
         <section className="relative w-full h-[70vh] md:h-[85vh] overflow-hidden flex items-end">
           <Image
-            src={`https://image.tmdb.org/t/p/original${heroShow.backdrop_path}`}
+            src={tmdbImageUrl(heroShow.backdrop_path || heroShow.poster_path)}
             alt={heroShow.name || "Hero Show"}
             fill
             className="object-cover object-center brightness-75 transition-transform duration-1000"
@@ -142,43 +141,19 @@ const WebSeriesHomepage = async () => {
         </section>
       )}
 
-      {/* 2. Categories & Catalog Rails */}
+      {/* 2. Categories, Filters & Paginated Catalog */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 lg:px-16 -mt-8 sm:-mt-12 relative z-30 space-y-8">
-        <Tabs defaultValue="trending" className="w-full space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
-            <div className="flex items-center gap-3">
-              <span className="w-1.5 h-6 bg-[#00A8E1] rounded-full" />
-              <h2 className="text-2xl md:text-3xl font-display font-black tracking-tight text-white">
-                Explore Web Series
-              </h2>
-            </div>
-
-            {/* Streaming Category Switcher */}
-            <TabsList className="bg-[#12151F] border border-white/10 p-1 h-auto rounded-lg overflow-x-auto no-scrollbar">
-              {categories.map((cat) => (
-                <TabsTrigger
-                  key={cat.value}
-                  value={cat.value}
-                  className="rounded-md px-4 py-2 font-bold text-xs uppercase tracking-wider text-[#94A3B8] data-[state=active]:bg-[#00A8E1] data-[state=active]:text-white transition-all cursor-pointer"
-                >
-                  {cat.title}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          {categories.map((cat) => (
-            <TabsContent
-              key={cat.value}
-              value={cat.value}
-              className="mt-0 focus-visible:outline-none"
-            >
-              <WebHomepageCards data={cat.data} />
-            </TabsContent>
-          ))}
-        </Tabs>
+        <SeriesCatalog
+          initialLists={{
+            trending,
+            popular,
+            top_rated: top,
+            airing,
+          }}
+          genres={genresData?.genres ?? []}
+        />
       </div>
-    </main>
+    </div>
   );
 };
 

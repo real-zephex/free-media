@@ -1,15 +1,15 @@
 export const dynamic = "force-dynamic";
 
 import React from "react";
-import MoviesGridConstructor from "@/components/movies-ui/movies-formatter";
+import MoviesCatalog from "@/components/movies-ui/movies-catalog";
 import { Metadata } from "next";
-import { MoviesDiscover } from "@/utils/movie-requests/request";
+import { MoviesDiscover, MovieGenres } from "@/utils/movie-requests/request";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Play, Info, Star, Flame, Sparkles } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Play, Info, Star, Flame } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 export const metadata: Metadata = {
   title: "Movies",
@@ -34,23 +34,24 @@ export const metadata: Metadata = {
 };
 
 const MovieHomepage = async () => {
-  const trendingData = await MoviesDiscover("trending", "week");
+  const [trendingData, popularData, topRatedData, nowPlayingData, genresData] =
+    await Promise.all([
+      MoviesDiscover("trending", "week"),
+      MoviesDiscover("popular"),
+      MoviesDiscover("top_rated"),
+      MoviesDiscover("now_playing"),
+      MovieGenres(),
+    ]);
+
   const heroMovie = trendingData?.results?.[0];
 
-  const categories = [
-    { title: "Popular", type: "popular" },
-    { title: "Trending", type: "trending" },
-    { title: "Top Rated", type: "top_rated" },
-    { title: "Now Playing", type: "now_playing" },
-  ];
-
   return (
-    <main className="min-h-screen pb-24 overflow-x-hidden bg-background text-foreground">
+    <div className="min-h-screen pb-24 overflow-x-hidden bg-background text-foreground">
       {/* 1. Cinematic Billboard Spotlight */}
       {heroMovie && (
         <section className="relative w-full h-[70vh] md:h-[85vh] overflow-hidden flex items-end">
           <Image
-            src={`https://image.tmdb.org/t/p/original${heroMovie.backdrop_path}`}
+            src={tmdbImageUrl(heroMovie.backdrop_path || heroMovie.poster_path)}
             alt={heroMovie.title}
             fill
             className="object-cover object-center brightness-75 transition-transform duration-1000"
@@ -114,43 +115,19 @@ const MovieHomepage = async () => {
         </section>
       )}
 
-      {/* 2. Categories & Catalog Rails */}
+      {/* 2. Categories, Filters & Paginated Catalog */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 lg:px-16 -mt-8 sm:-mt-12 relative z-30 space-y-8">
-        <Tabs defaultValue="popular" className="w-full space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
-            <div className="flex items-center gap-3">
-              <span className="w-1.5 h-6 bg-primary rounded-full" />
-              <h2 className="text-2xl md:text-3xl font-display font-black tracking-tight text-white">
-                Explore Movies
-              </h2>
-            </div>
-
-            {/* Streaming Category Switcher */}
-            <TabsList className="bg-[#12151F] border border-white/10 p-1 h-auto rounded-lg overflow-x-auto no-scrollbar">
-              {categories.map((cat) => (
-                <TabsTrigger
-                  key={cat.type}
-                  value={cat.type}
-                  className="rounded-md px-4 py-2 font-bold text-xs uppercase tracking-wider text-[#94A3B8] data-[state=active]:bg-primary data-[state=active]:text-white transition-all cursor-pointer"
-                >
-                  {cat.title}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          {categories.map((cat) => (
-            <TabsContent
-              key={cat.type}
-              value={cat.type}
-              className="mt-0 focus-visible:outline-none"
-            >
-              <MoviesGridConstructor type={cat.type} />
-            </TabsContent>
-          ))}
-        </Tabs>
+        <MoviesCatalog
+          initialLists={{
+            popular: popularData,
+            trending: trendingData,
+            top_rated: topRatedData,
+            now_playing: nowPlayingData,
+          }}
+          genres={genresData?.genres ?? []}
+        />
       </div>
-    </main>
+    </div>
   );
 };
 

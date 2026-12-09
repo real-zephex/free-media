@@ -41,6 +41,7 @@ import { MovieInfo } from "@/utils/movie-requests/request";
 import { InfoImagesCreditsTV } from "@/utils/tv-requests/request";
 import { MovieInfoType, TVInfo } from "@/utils/types";
 import { clientFetch } from "@/utils/client-cache";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 const TABS = ["All", "Watching", "Plan to Watch", "Completed"] as const;
 
@@ -189,14 +190,14 @@ export default function WatchHistoryPage() {
     [filtered, displayCount],
   );
 
-  const handleDelete = (id: number) => {
-    removeFromHistory(id);
+  const handleDelete = (id: number, type: "MOVIE" | "TV") => {
+    removeFromHistory(id, type);
     setHistory(getAllHistory().map(migrateItem));
   };
 
   const handleStatusChange = (item: WatchHistoryItem, status: "Watching" | "Completed" | "Plan to Watch") => {
     const updated = getAllHistory();
-    const idx = updated.findIndex((i) => i.id === item.id);
+    const idx = updated.findIndex((i) => i.id === item.id && i.type === item.type);
     if (idx !== -1) {
       updated[idx].watch_status = status;
       updated[idx].updatedAt = Date.now();
@@ -254,7 +255,7 @@ export default function WatchHistoryPage() {
   };
 
   return (
-    <main className="min-h-screen pt-24 pb-20 px-4 sm:px-6 md:px-10 lg:px-16 max-w-7xl mx-auto space-y-8 bg-background text-foreground">
+    <div className="min-h-screen pt-24 pb-20 px-4 sm:px-6 md:px-10 lg:px-16 max-w-7xl mx-auto space-y-8 bg-background text-foreground">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div className="space-y-1">
@@ -351,7 +352,7 @@ export default function WatchHistoryPage() {
             <AnimatePresence mode="popLayout">
               {displayed.map((item) => (
                 <RichHistoryCard
-                  key={item.id}
+                  key={`${item.type}-${item.id}`}
                   item={item}
                   onDelete={handleDelete}
                   onResume={handleResume}
@@ -404,7 +405,7 @@ export default function WatchHistoryPage() {
               {hoverData.backdrop_path && (
                 <div className="relative w-full aspect-video rounded-md overflow-hidden">
                   <Image
-                    src={`https://image.tmdb.org/t/p/w500${hoverData.backdrop_path}`}
+                    src={tmdbImageUrl(hoverData.backdrop_path, "w500")}
                     alt="Backdrop"
                     fill
                     className="object-cover"
@@ -432,7 +433,7 @@ export default function WatchHistoryPage() {
           )}
         </div>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -446,7 +447,7 @@ function RichHistoryCard({
   onHoverMove,
 }: {
   item: WatchHistoryItem;
-  onDelete: (id: number) => void;
+  onDelete: (id: number, type: "MOVIE" | "TV") => void;
   onResume: (item: WatchHistoryItem) => void;
   onStatusChange: (item: WatchHistoryItem, status: "Watching" | "Completed" | "Plan to Watch") => void;
   onHoverEnter: (e: React.MouseEvent, item: WatchHistoryItem) => void;
@@ -487,7 +488,7 @@ function RichHistoryCard({
             src={
               item.poster.startsWith("http")
                 ? item.poster
-                : `https://image.tmdb.org/t/p/w342${item.poster}`
+                : tmdbImageUrl(item.poster, "w342")
             }
             alt={item.title}
             fill
@@ -548,7 +549,7 @@ function RichHistoryCard({
             className="w-full rounded-md font-semibold gap-1 text-[11px] h-7 mt-auto"
             onClick={(e) => {
               e.stopPropagation();
-              onDelete(item.id);
+              onDelete(item.id, item.type);
             }}
           >
             <Trash2 className="h-3 w-3" />

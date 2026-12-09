@@ -1,6 +1,7 @@
-import { TVInfo, TVCredits, TVImages } from "@/utils/types";
+import { TVInfo, TVCredits, TVImages, TrendingPopularTopAiringTV } from "@/utils/types";
 import { Star, Users, Info, Image as ImageIcon, Tv, BarChart3, Calendar, ShieldCheck } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { tmdbImageUrl } from "@/lib/tmdb-image";
@@ -9,10 +10,12 @@ const SeriesInfoTabs = async ({
   data,
   credits,
   artwork,
+  recommendations,
 }: {
   data: TVInfo;
   credits: TVCredits;
   artwork: TVImages;
+  recommendations?: TrendingPopularTopAiringTV;
 }) => {
   return (
     <div className="w-full space-y-6">
@@ -24,6 +27,12 @@ const SeriesInfoTabs = async ({
             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-white text-[#94A3B8] data-[state=active]:bg-transparent px-1 pb-3 pt-0 font-bold text-sm tracking-wide transition-all cursor-pointer"
           >
             Overview & Stats
+          </TabsTrigger>
+          <TabsTrigger
+            value="recommendations"
+            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:text-white text-[#94A3B8] data-[state=active]:bg-transparent px-1 pb-3 pt-0 font-bold text-sm tracking-wide transition-all cursor-pointer"
+          >
+            More Like This
           </TabsTrigger>
           <TabsTrigger
             value="cast"
@@ -123,7 +132,49 @@ const SeriesInfoTabs = async ({
           </div>
         </TabsContent>
 
-        {/* Tab 2: Cast */}
+        {/* Tab 2: Recommendations / More Like This */}
+        <TabsContent value="recommendations" className="focus-visible:outline-none">
+          {recommendations?.results && recommendations.results.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {recommendations.results.slice(0, 12).map((item) => {
+                const name = item.name || item.original_name || "TV Series";
+                return (
+                  <Link href={`/web-series/${item.id}`} key={item.id} className="group block">
+                    <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#12151F] border border-white/10 group-hover:border-white/25 transition-all duration-300 group-hover:scale-105">
+                      <Image
+                        src={tmdbImageUrl(item.poster_path, "w342")}
+                        fill
+                        alt={name}
+                        className="object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-2.5 flex flex-col justify-end">
+                        <span className="text-xs font-bold text-white line-clamp-1">{name}</span>
+                        {typeof item.vote_average === "number" && item.vote_average > 0 && (
+                          <div className="flex items-center gap-1 text-[10px] text-[#F59E0B] font-bold">
+                            <Star className="h-2.5 w-2.5 fill-[#F59E0B]" />
+                            <span>{item.vote_average.toFixed(1)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <h4 className="font-bold text-xs text-white truncate mt-2 group-hover:text-[#00A8E1] transition-colors">
+                      {name}
+                    </h4>
+                    <span className="text-[10px] text-[#94A3B8]">
+                      {item.first_air_date ? item.first_air_date.split("-")[0] : ""}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-12 text-center text-sm text-[#94A3B8]">
+              No recommendations available for this series.
+            </p>
+          )}
+        </TabsContent>
+
+        {/* Tab 3: Cast */}
         <TabsContent value="cast" className="focus-visible:outline-none">
           {credits.cast && credits.cast.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">

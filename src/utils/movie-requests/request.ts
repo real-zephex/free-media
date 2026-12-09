@@ -5,6 +5,10 @@ import {
   MovieInfoType,
   TVCredits,
   TVImages,
+  TMDBGenreListResponse,
+  TMDBVideosResponse,
+  PersonSearchResponse,
+  DiscoverFilters,
 } from "../types";
 import { cachedTmdbFetch, CACHE_TIER } from "../http";
 
@@ -18,8 +22,16 @@ const MOVIE_LIST_TYPES = new Set([
   "upcoming",
 ]);
 const TIME_WINDOWS = new Set(["day", "week"]);
+const MOVIE_SORT_OPTIONS = new Set([
+  "popularity.desc",
+  "vote_average.desc",
+  "primary_release_date.desc",
+  "vote_count.desc",
+]);
 
 const isNumericId = (id: string) => /^\d+$/.test(id);
+const sanitizePage = (page?: number) =>
+  page && Number.isInteger(page) && page >= 1 && page <= 500 ? page : 1;
 
 const tmdbRequest = async <T>(
   endpoint: string,
@@ -33,6 +45,7 @@ const tmdbRequest = async <T>(
 export async function MoviesDiscover(
   type: string,
   timeWindow: "day" | "week" = "day",
+  page: number = 1,
 ) {
   let endpoint: string;
   if (type === "trending") {
@@ -44,14 +57,104 @@ export async function MoviesDiscover(
     return undefined;
   }
 
+  const safePage = sanitizePage(page);
+
   try {
     return await tmdbRequest<MoviesHomepageResults>(
       endpoint,
-      {},
-      `tmdb:movies:${type}`,
+      { page: safePage },
+      `tmdb:movies:${type}:p${safePage}`,
       CACHE_TIER.SHORT,
     );
   } catch (error) {
+    return undefined;
+  }
+}
+
+export async function MovieGenres() {
+  try {
+    return await tmdbRequest<TMDBGenreListResponse>(
+      "genre/movie/list",
+      {},
+      "tmdb:movies:genres",
+      CACHE_TIER.LONG,
+    );
+  } catch {
+    return { genres: [] };
+  }
+}
+
+export async function DiscoverMovies(
+  filters: DiscoverFilters = {},
+): Promise<MoviesHomepageResults | undefined> {
+  const params: Record<string, string | number> = {
+    page: sanitizePage(filters.page),
+    sort_by:
+      filters.sortBy && MOVIE_SORT_OPTIONS.has(filters.sortBy)
+        ? filters.sortBy
+        : "popularity.desc",
+  };
+
+  if (filters.genreId && Number.isInteger(filters.genreId) && filters.genreId > 0) {
+    params.with_genres = filters.genreId;
+  }
+  if (
+    filters.year &&
+    Number.isInteger(filters.year) &&
+    filters.year >= 1900 &&
+    filters.year <= 2100
+  ) {
+    params.primary_release_year = filters.year;
+  }
+  if (filters.language && /^[a-z]{2}$/.test(filters.language)) {
+    params.with_original_language = filters.language;
+  }
+  if (params.sort_by === "vote_average.desc") {
+    params["vote_count.gte"] = 50;
+  }
+
+  try {
+    return await tmdbRequest<MoviesHomepageResults>(
+      "discover/movie",
+      params,
+      `tmdb:movies:discover`,
+      CACHE_TIER.SHORT,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+export async function MovieVideos(
+  id: string,
+): Promise<TMDBVideosResponse | undefined> {
+  if (!isNumericId(id)) return undefined;
+
+  try {
+    return await tmdbRequest<TMDBVideosResponse>(
+      `movie/${id}/videos`,
+      {},
+      `tmdb:movie:${id}:videos`,
+      CACHE_TIER.METADATA,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+export async function SearchPerson(
+  query: string,
+): Promise<PersonSearchResponse | undefined> {
+  if (!query.trim()) return undefined;
+
+  try {
+    return await tmdbRequest<PersonSearchResponse>(
+      "search/person",
+      { query },
+      "tmdb:person:search",
+      CACHE_TIER.SHORT,
+    );
+  } catch {
     return undefined;
   }
 }

@@ -3,9 +3,14 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { X, Play, Info, Star, Calendar, Film, Tv } from "lucide-react";
+import { X, Play, Info, Star, Calendar, Film, Tv, Video, Loader2, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { tmdbImageUrlAlt } from "@/lib/tmdb-image";
+import { MovieVideos } from "@/utils/movie-requests/request";
+import { TVVideos } from "@/utils/tv-requests/request";
+import { clientFetch } from "@/utils/client-cache";
+import { sortYouTubeVideos } from "@/components/ui/trailer-modal";
+import type { TMDBVideo } from "@/utils/types";
 
 export interface PreviewItem {
   id: string | number;
@@ -35,14 +40,53 @@ export const usePreviewModal = () => useContext(PreviewContext);
 
 export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeItem, setActiveItem] = useState<PreviewItem | null>(null);
+  const [showTrailer, setShowTrailer] = useState(false);
+  const [trailerLoading, setTrailerLoading] = useState(false);
+  const [trailerVideo, setTrailerVideo] = useState<TMDBVideo | null>(null);
+  const [noTrailer, setNoTrailer] = useState(false);
 
   const openPreview = useCallback((item: PreviewItem) => {
     setActiveItem(item);
+    setShowTrailer(false);
+    setTrailerVideo(null);
+    setNoTrailer(false);
+    setTrailerLoading(false);
   }, []);
 
   const closePreview = useCallback(() => {
     setActiveItem(null);
+    setShowTrailer(false);
+    setTrailerVideo(null);
+    setNoTrailer(false);
   }, []);
+
+  const handleWatchTrailer = useCallback(async () => {
+    if (!activeItem) return;
+    setShowTrailer(true);
+    if (trailerVideo || noTrailer) return;
+
+    setTrailerLoading(true);
+    try {
+      const res =
+        activeItem.type === "movie"
+          ? await clientFetch(`videos:movie:${activeItem.id}`, () =>
+              MovieVideos(String(activeItem.id)),
+            )
+          : await clientFetch(`videos:tv:${activeItem.id}`, () =>
+              TVVideos(Number(activeItem.id)),
+            );
+      const sorted = sortYouTubeVideos(res?.results);
+      if (sorted.length > 0) {
+        setTrailerVideo(sorted[0]);
+      } else {
+        setNoTrailer(true);
+      }
+    } catch {
+      setNoTrailer(true);
+    } finally {
+      setTrailerLoading(false);
+    }
+  }, [activeItem, trailerVideo, noTrailer]);
 
   // Close on Escape key
   useEffect(() => {
@@ -110,49 +154,92 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 <X className="h-5 w-5" />
               </button>
 
-              {/* Banner Image with Vignette */}
+              {/* Banner Image or Inline Trailer */}
               <div className="relative aspect-video w-full bg-black shrink-0 overflow-hidden">
-                {backdropSrc ? (
-                  <Image
-                    src={backdropSrc}
-                    alt={activeItem.title}
-                    fill
-                    className="object-cover"
-                    priority
-                  />
+                {showTrailer ? (
+                  <>
+                    {trailerLoading ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#94A3B8]">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <span className="text-xs font-medium">Loading trailer...</span>
+                      </div>
+                    ) : trailerVideo ? (
+                      <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${trailerVideo.key}?autoplay=1&rel=0`}
+                        title={`${activeItem.title} Trailer`}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="absolute inset-0 w-full h-full"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#94A3B8]">
+                        <Film className="h-10 w-10 opacity-30" />
+                        <span className="text-xs font-medium">No trailer available</span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowTrailer(false)}
+                      className="absolute top-3 left-3 z-30 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 hover:bg-black/95 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Back</span>
+                    </button>
+                  </>
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-white/5">
-                    <Film className="h-16 w-16 text-white/20" />
-                  </div>
+                  <>
+                    {backdropSrc ? (
+                      <Image
+                        src={backdropSrc}
+                        alt={activeItem.title}
+                        fill
+                        className="object-cover"
+                        priority
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-white/5">
+                        <Film className="h-16 w-16 text-white/20" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#12151F] via-[#12151F]/40 to-transparent" />
+
+                    {/* Floating Title & CTAs inside bottom of hero */}
+                    <div className="absolute bottom-4 left-4 right-4 space-y-3 z-20">
+                      <h2 className="font-display font-black text-2xl sm:text-3xl text-white tracking-tight drop-shadow-md">
+                        {activeItem.title}
+                      </h2>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                          href={playHref}
+                          onClick={closePreview}
+                          className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold px-5 py-2.5 rounded-md text-sm transition-transform active:scale-95 shadow-lg shadow-primary/30"
+                        >
+                          <Play className="h-4 w-4 fill-white" />
+                          <span>Watch Now</span>
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={handleWatchTrailer}
+                          className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-4 py-2.5 rounded-md text-sm backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
+                        >
+                          <Video className="h-4 w-4 text-primary" />
+                          <span>Trailer</span>
+                        </button>
+
+                        <Link
+                          href={playHref}
+                          onClick={closePreview}
+                          className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-4 py-2.5 rounded-md text-sm backdrop-blur-md border border-white/15 transition-colors"
+                        >
+                          <Info className="h-4 w-4" />
+                          <span>Details</span>
+                        </Link>
+                      </div>
+                    </div>
+                  </>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#12151F] via-[#12151F]/40 to-transparent" />
-
-                {/* Floating Title & CTAs inside bottom of hero */}
-                <div className="absolute bottom-4 left-4 right-4 space-y-3 z-20">
-                  <h2 className="font-display font-black text-2xl sm:text-3xl text-white tracking-tight drop-shadow-md">
-                    {activeItem.title}
-                  </h2>
-
-                  <div className="flex items-center gap-3">
-                    <Link
-                      href={playHref}
-                      onClick={closePreview}
-                      className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold px-5 py-2.5 rounded-md text-sm transition-transform active:scale-95 shadow-lg shadow-primary/30"
-                    >
-                      <Play className="h-4 w-4 fill-white" />
-                      <span>Watch Now</span>
-                    </Link>
-
-                    <Link
-                      href={playHref}
-                      onClick={closePreview}
-                      className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-semibold px-4 py-2.5 rounded-md text-sm backdrop-blur-md border border-white/15 transition-colors"
-                    >
-                      <Info className="h-4 w-4" />
-                      <span>Details</span>
-                    </Link>
-                  </div>
-                </div>
               </div>
 
               {/* Scrollable Content Body */}

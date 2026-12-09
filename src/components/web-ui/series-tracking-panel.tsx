@@ -44,7 +44,7 @@ const SeriesTrackingPanel: React.FC<SeriesTrackingPanelProps> = ({
   }, [seriesId, seasonEpisodeCounts]);
 
   useEffect(() => {
-    const s = watchStatusRetriever(seriesId);
+    const s = watchStatusRetriever(seriesId, "TV");
     setStatus(s);
     refreshProgress();
   }, [seriesId, refreshProgress]);
@@ -67,7 +67,7 @@ const SeriesTrackingPanel: React.FC<SeriesTrackingPanelProps> = ({
   };
 
   const handleResume = () => {
-    const item = getWatchHistoryItem(seriesId);
+    const item = getWatchHistoryItem(seriesId, "TV");
     const season = item?.lastSeason ?? 1;
     const episode = item?.lastEpisode ?? 1;
     router.push(`/web-series/watch/${season}/${episode}/${seriesId}`);

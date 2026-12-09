@@ -45,12 +45,12 @@ const WebSeriesWatchStatus: React.FC<WebSeriesWatchStatusProps> = ({
   const episodeNum = parseInt(episode);
 
   useEffect(() => {
-    const status = watchStatusRetriever(seriesId);
+    const status = watchStatusRetriever(seriesId, "TV");
     setWatchStatus(status);
     setProgress(getSeriesProgress(seriesId, seasonEpisodeCounts));
 
     autoMarkTimer.current = setTimeout(() => {
-      const current = watchStatusRetriever(seriesId);
+      const current = watchStatusRetriever(seriesId, "TV");
       if (current === "Not found" || current === "Plan to Watch") {
         const ok = storeIntoLocal({
           type: "TV",

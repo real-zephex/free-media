@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { TVSearch } from "@/utils/types";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
 
 const SeriesSearchFormatter = ({ data }: { data: TVSearch | null }) => {
   return (
@@ -13,11 +14,7 @@ const SeriesSearchFormatter = ({ data }: { data: TVSearch | null }) => {
             <div className="flex flex-row items-center bg-[#12151F] border border-white/[0.08] rounded-lg p-2 transition-all duration-200 group-hover:bg-[#181C28] group-hover:border-white/20 overflow-hidden">
               <div className="relative h-16 w-12 shrink-0 rounded overflow-hidden bg-black">
                 <Image
-                  src={
-                    item.poster_path
-                      ? `https://image.tmdb.org/t/p/w185${item.poster_path}`
-                      : "/placeholder.svg"
-                  }
+                  src={tmdbImageUrl(item.poster_path, "w185")}
                   fill
                   alt={`${item.name} poster`}
                   className="object-cover transition-transform duration-300 group-hover:scale-105"
